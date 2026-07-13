@@ -10,12 +10,15 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 ## Usage
 
 ```
-/graphify                                             # full pipeline on current directory (HTML viz; add --obsidian for a vault)
+/graphify                                             # full pipeline on current directory → Obsidian vault
 /graphify <path>                                      # full pipeline on specific path
 /graphify https://github.com/<owner>/<repo>           # clone repo then run full pipeline on it
 /graphify https://github.com/<owner>/<repo> --branch <branch>  # clone a specific branch
 /graphify <url1> <url2> ...                           # clone multiple repos, build each, merge into one cross-repo graph
 /graphify <path> --mode deep                          # thorough extraction, richer INFERRED edges
+/graphify <path> --cpp-deep                           # C/C++: libclang macro expansion + cross-DLL call chains (needs 'graphifyy[cpp]')
+/graphify <path> --cpp-deep --compile-db <path>       # point cpp-deep at a compile_commands.json (else inferred from .vcxproj/.sln)
+/graphify <path> --cpp-deep --cpp-workers 8           # parse with 8 libclang threads (default: 4, max bounded by CPU count)
 /graphify <path> --update                             # incremental - re-extract only new/changed files
 /graphify <path> --directed                            # build directed graph (preserves edge direction: source→target)
 /graphify <path> --whisper-model medium                # use a larger Whisper model for better transcription accuracy
@@ -46,6 +49,24 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 
 Drop any folder of code, docs, papers, images, or video into graphify and get a queryable knowledge graph. Persistent across sessions, honest audit trail (EXTRACTED/INFERRED/AMBIGUOUS), community detection surfaces cross-document connections you wouldn't think to ask about.
 
+## When `--cpp-deep` is used (C/C++ deep analysis with libclang)
+
+`graphify extract --cpp-deep` invokes libclang to parse every C/C++ translation unit with full preprocessing (macro expansion, cross-TU symbol resolution, cross-DLL call chains). **This is a long-running batch job, not a quick command.** Expect the following behaviour and guide the user accordingly:
+
+- **Parse time**: each TU (`.c`/`.cpp` file) typically takes **seconds to tens of seconds** depending on header complexity. A project with 500–2000 TUs can take **hours** (500 TUs × 30 s/TU ÷ 4 workers ≈ 1 hour). This is NORMAL — clang is doing semantic analysis that tree-sitter alone cannot.
+
+- **Progress monitoring**: while cpp-deep runs, progress is logged to TWO places:
+  - `graphify-out/cpp_deep.log` — line-buffered text log (use `tail -f` to watch live)
+  - `graphify-out/.cpp_deep_status.json` — machine-readable JSON with fields `phase`, `total`, `completed`, `current`, `elapsed_s`, `avg_s_per_tu`, `est_remaining_s`
+
+- **Long pauses are normal**: a single large header file (e.g. `windows.h`) can take several minutes to parse. Progress lines and status updates only appear when a TU completes — between completions there is no output. This does NOT mean the process is hung.
+
+- **Crash recovery**: if the process dies mid-parse (OOM, kill signal, power loss), already-completed TUs are cached in `graphify-out/clang_cache/`. Re-running `--cpp-deep` skips cached TUs and resumes from the interruption point.
+
+- **Slow files**: `[N/TOTAL] file.cpp (XXXs) - SLOW` lines indicate files taking > 30 seconds. These are usually template-heavy or have deep include chains. They will eventually complete.
+
+- **Communicate with the user**: when you start `--cpp-deep`, tell the user the estimated wait (based on TU count from the first log line) and point them to `tail -f graphify-out/cpp_deep.log` for live progress. Periodically read `.cpp_deep_status.json` and relay the completion percentage.
+
 ## What You Must Do When Invoked
 
 If the user invoked `/graphify --help` or `/graphify -h` (with no other arguments), print the contents of the `## Usage` section above verbatim and stop. Do not run any commands, do not detect files, do not default the path to `.`. Just print the Usage block and return.
@@ -70,7 +91,7 @@ PYTHON=""
 GRAPHIFY_BIN=$(which graphify 2>/dev/null)
 # 1. uv tool installs — most reliable on modern Mac/Linux
 if [ -z "$PYTHON" ] && command -v uv >/dev/null 2>&1; then
-    _UV_PY=$(uv tool run --from graphifyy python -c "import sys; print(sys.executable)" 2>/dev/null)
+    _UV_PY=$(uv tool run graphifyy python -c "import sys; print(sys.executable)" 2>/dev/null)
     if [ -n "$_UV_PY" ]; then PYTHON="$_UV_PY"; fi
 fi
 # 2. Read shebang from graphify binary (pipx and direct pip installs)
@@ -86,7 +107,7 @@ if [ -z "$PYTHON" ]; then PYTHON="python3"; fi
 if ! "$PYTHON" -c "import graphify" 2>/dev/null; then
     if command -v uv >/dev/null 2>&1; then
         uv tool install --upgrade graphifyy -q 2>&1 | tail -3
-        _UV_PY=$(uv tool run --from graphifyy python -c "import sys; print(sys.executable)" 2>/dev/null)
+        _UV_PY=$(uv tool run graphifyy python -c "import sys; print(sys.executable)" 2>/dev/null)
         if [ -n "$_UV_PY" ]; then PYTHON="$_UV_PY"; fi
     else
         "$PYTHON" -m pip install graphifyy -q 2>/dev/null \
@@ -179,6 +200,17 @@ code_files = []
 detect = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding=\"utf-8\"))
 for f in detect.get('files', {}).get('code', []):
     code_files.extend(collect_files(Path(f)) if Path(f).is_dir() else [Path(f)])
+
+# When --cpp-deep is requested, enable the deep C/C++ pass.
+# The cpp-deep pipeline self-configures (logging, status file) inside extract().
+cpp_flags = []
+cpp_deep = '--cpp-deep' in sys.argv
+if cpp_deep:
+    os.environ['GRAPHIFY_CPP_DEEP'] = '1'
+if cpp_deep:
+    cpp_flags.append('--cpp-deep')
+if cpp_deep:
+    print(f'[graphify] cpp-deep enabled for C/C++ deep analysis')
 
 if code_files:
     result = extract(code_files, cache_root=Path('INPUT_PATH'))

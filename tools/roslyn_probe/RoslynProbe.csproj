@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    RoslynProbe — feasibility prototype for a Roslyn-backed C# deep pass in graphify.
+
+    Loads a legacy .NET Framework solution via MSBuildWorkspace, walks every
+    invocation with the compiler's SemanticModel (real overload/type resolution),
+    and emits calls.json: caller -> callee with the assembly (project) each side
+    belongs to. That JSON is compared against graphify-out/graph.json to measure how
+    much a Roslyn pass would improve the two failing metrics (48% isolated methods,
+    1.8% cross-assembly calls).
+
+    Runs on the .NET SDK's bundled MSBuild via MSBuildLocator, so no Visual Studio
+    is required — only `dotnet` (the SDK). Targets net8.0 for the probe host; it can
+    still load and semantically analyze net472 projects because MSBuildWorkspace
+    reads their metadata references, not their runtime.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RoslynProbe</AssemblyName>
+    <RootNamespace>RoslynProbe</RootNamespace>
+    <!-- MSBuildLocator requires we do NOT copy MSBuild assemblies locally. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Pinned to a widely-mirrored version so an internal NuGet proxy is likely to
+         carry it. Bump if your mirror only has newer. -->
+    <PackageReference Include="Microsoft.Build.Locator" Version="1.7.8" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="4.9.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.9.2" />
+  </ItemGroup>
+
+</Project>
