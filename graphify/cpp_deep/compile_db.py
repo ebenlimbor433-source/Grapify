@@ -141,6 +141,7 @@ def _from_compile_commands(db_path: Path, tu_paths: set[Path]) -> list[Translati
         return []
 
     units: list[TranslationUnit] = []
+    seen: set[Path] = set()
     for entry in entries:
         try:
             file_field = entry.get("file", "")
@@ -149,6 +150,9 @@ def _from_compile_commands(db_path: Path, tu_paths: set[Path]) -> list[Translati
             # If we have a specific set of TUs, honor it; else take all.
             if tu_paths and src not in tu_paths:
                 continue
+            if src in seen:
+                continue  # skip duplicate entries (e.g. Debug + Release configs)
+            seen.add(src)
             args = _args_from_entry(entry, directory)
             lang = "c" if src.suffix.lower() in _C_SUFFIXES else "c++"
             units.append(TranslationUnit(path=src, args=args, module="", language=lang))
