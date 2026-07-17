@@ -72,24 +72,40 @@ def obtain_compile_units(
     tu_paths = {p.resolve() for p in paths if p.suffix.lower() in _ALL_TU_SUFFIXES}
 
     try:
-        # 1. Explicit or discovered compile_commands.json.
+        ccj_units: list[TranslationUnit] = []
+        ccj_covered: set[Path] = set()
+
+        # 1. compile_commands.json provides the best flags (includes, defines).
         db_path = _find_compile_db(compile_db, root)
         if db_path is not None:
-            units = _from_compile_commands(db_path, tu_paths)
-            if units:
-                _LOG.info("cpp-deep: %d units from %s", len(units), db_path.name)
-                return units
+            ccj_units = _from_compile_commands(db_path, tu_paths)
+            ccj_covered = {u.path.resolve() for u in ccj_units}
+            if ccj_units:
+                _LOG.info("cpp-deep: %d units from %s", len(ccj_units), db_path.name)
 
-        # 2. Visual Studio solution/projects.
-        units = _from_visual_studio(root, tu_paths)
-        if units:
-            _LOG.info("cpp-deep: %d units from Visual Studio projects", len(units))
-            return units
+        # 2. Visual Studio: fill any files NOT covered by compile_commands.json.
+        remaining = {p for p in tu_paths if p not in ccj_covered} if ccj_covered else tu_paths
+        vs_units: list[TranslationUnit] = []
+        if remaining:
+            vs_units = _from_visual_studio(root, remaining)
+            ccj_covered.update(u.path.resolve() for u in vs_units)
+            if vs_units:
+                _LOG.info("cpp-deep: %d units from Visual Studio (fallback)", len(vs_units))
 
-        # 3. Heuristic fallback.
-        units = _heuristic_units(tu_paths, root)
-        _LOG.info("cpp-deep: %d units from heuristic fallback", len(units))
-        return units
+        # 3. Heuristic: fill any files still not covered.
+        remaining2 = {p for p in tu_paths if p not in ccj_covered}
+        heuristic_units: list[TranslationUnit] = []
+        if remaining2:
+            heuristic_units = _heuristic_units(remaining2, root)
+            if heuristic_units:
+                _LOG.info("cpp-deep: %d units from heuristic (fallback)", len(heuristic_units))
+
+        all_units = ccj_units + vs_units + heuristic_units
+        if not all_units:
+            return []
+        _LOG.info("cpp-deep: %d total units (%d ccj + %d vs + %d heuristic)",
+                  len(all_units), len(ccj_units), len(vs_units), len(heuristic_units))
+        return all_units
     except Exception as exc:  # pragma: no cover - defensive
         _LOG.warning("cpp-deep: compile-unit discovery failed: %s", exc)
         return _heuristic_units(tu_paths, root)
