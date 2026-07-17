@@ -241,9 +241,15 @@ def _from_visual_studio(root: Path, tu_paths: set[Path]) -> list[TranslationUnit
     if not vcxprojs:
         return []
     units: list[TranslationUnit] = []
+    seen: set[Path] = set()
     for proj in vcxprojs:
         try:
-            units.extend(_units_from_vcxproj(proj, tu_paths))
+            for u in _units_from_vcxproj(proj, tu_paths):
+                rp = u.path.resolve()
+                if rp in seen:
+                    continue
+                seen.add(rp)
+                units.append(u)
         except Exception as exc:
             _LOG.debug("cpp-deep: vcxproj parse failed for %s: %s", proj, exc)
             continue
