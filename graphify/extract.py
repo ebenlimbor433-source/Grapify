@@ -39,6 +39,91 @@ from graphify.extractors.zig import extract_zig  # noqa: F401
 from graphify.security import sanitize_metadata
 from graphify.paths import disambiguate_ambiguous_candidates
 
+from graphify.extractors.models import LanguageConfig, _JS_CACHE_BYPASS_SUFFIXES, _NamespaceExportFact, _StarExportFact, _SymbolAliasFact, _SymbolDeclarationFact, _SymbolExportFact, _SymbolImportFact, _SymbolResolutionFacts, _SymbolUseFact, _WORKSPACE_PACKAGE_CACHE  # noqa: E402,F401
+
+from graphify.extractors.resolution import (  # noqa: E402,F401
+    _DECLDEF_HEADER_SUFFIXES,
+    _DECLDEF_IMPL_SUFFIXES,
+    _EXPORT_CONDITION_PRIORITY,
+    _JS_INDEX_FILES,
+    _JS_PRIMITIVE_TYPES,
+    _JS_RESOLVE_EXTS,
+    _TSCONFIG_ALIAS_CACHE,
+    _VUE_SCRIPT_LANG_RE,
+    _VUE_SCRIPT_RE,
+    _WORKSPACE_MANIFEST_NAMES,
+    _apply_symbol_resolution_facts,
+    _augment_symbol_resolution_edges,
+    _collect_js_symbol_resolution_facts,
+    _collect_python_symbol_resolution_facts,
+    _contained_in_package,
+    _decldef_class_stem,
+    _disambiguate_colliding_node_ids,
+    _find_workspace_root,
+    _is_type_like_definition,
+    _js_call_identifier,
+    _js_default_export_name,
+    _js_default_import_name,
+    _js_export_clause,
+    _js_export_statement_is_star,
+    _js_exported_declaration_names,
+    _js_lexical_aliases,
+    _js_module_specifier,
+    _js_named_specifiers,
+    _js_namespace_export_name,
+    _js_source_path,
+    _js_top_level_function_bodies,
+    _load_tsconfig_aliases,
+    _load_workspace_packages,
+    _match_tsconfig_alias,
+    _merge_decl_def_classes,
+    _node_disambiguation_source_key,
+    _package_entry_candidates,
+    _parse_js_tree,
+    _parse_python_tree,
+    _pascal_class_stem_cache,
+    _pascal_project_root,
+    _pascal_resolve_class,
+    _pascal_resolve_unit,
+    _pascal_unit_cache,
+    _pnpm_workspace_globs,
+    _python_call_identifier,
+    _python_import_from_module,
+    _python_imported_names,
+    _python_top_level_function_bodies,
+    _read_tsconfig_aliases,
+    _resolve_c_include_path,
+    _resolve_cross_file_imports,
+    _resolve_cross_file_java_imports,
+    _resolve_export_target,
+    _resolve_java_type_references,
+    _resolve_php_type_references,
+    _resolve_js_import_path,
+    _resolve_js_import_target,
+    _resolve_js_module_path,
+    _resolve_lua_import_target,
+    _resolve_python_module_path,
+    _resolve_tsconfig_alias,
+    _resolve_workspace_import,
+    _source_key,
+    _strip_jsonc,
+    _ts_collect_type_refs,
+    _ts_heritage_clause_entries,
+    _ts_walk_class_members,
+    _vue_mask_non_script,
+    _walk_js_tree,
+    _walk_python_tree,
+    _workspace_globs,
+)
+
+from graphify.extractors.engine import REFERENCE_CONTEXTS, _CSHARP_TYPE_PARAMETER_SCOPE_DECLARATIONS, _C_PRIMITIVE_TYPE_NODES, _JAVA_BUILTIN_TYPES, _JAVA_TYPE_PARAMETER_SCOPE_DECLARATIONS, _JS_FUNCTION_VALUE_TYPES, _JS_SCOPE_BOUNDARY, _PYTHON_ANNOTATION_NOISE, _PYTHON_TYPE_CONTAINERS, _RUBY_CLASS_FACTORIES, _c_collect_type_refs, _cpp_collect_type_refs, _cpp_declarator_name, _cpp_local_var_types, _csharp_attribute_names, _csharp_classify_base, _csharp_collect_type_refs, _csharp_extra_walk, _csharp_member_type_table, _csharp_namespace_id, _csharp_namespace_name, _csharp_pre_scan_interfaces, _csharp_type_parameters_in_scope, _dynamic_import_js, _extract_generic, _find_body, _find_require_call, _get_cpp_func_name, _java_annotation_names, _java_collect_type_refs, _java_extra_walk, _java_type_parameters_in_scope, _js_collect_pattern_idents, _js_dispatch_value_idents, _js_extra_walk, _js_local_bound_names, _js_member_assignment_target, _js_module_bound_names, _kotlin_collect_type_refs, _kotlin_function_return_type_node, _kotlin_property_type_node, _kotlin_user_type_name, _php_collect_type_refs, _php_method_return_type_node, _php_name_text, _python_collect_assignment_targets, _python_collect_param_refs, _python_collect_type_refs, _python_local_bound_names, _python_module_bound_names, _python_param_names, _read_csharp_type_name, _require_imports_js, _ruby_const_last_name, _ruby_extra_walk, _ruby_local_class_bindings, _ruby_new_class_name, _scala_collect_type_refs, _semantic_reference_edge, _source_location, _swift_classify_base, _swift_collect_type_refs, _swift_constructor_type, _swift_declaration_keyword, _swift_extra_walk, _swift_local_var_types, _swift_pre_scan, _swift_property_name, _swift_property_type_node, _swift_receiver_name, _swift_user_type_name, _ts_decorator_name, _ts_descendant_decorators, _ts_emit_decorator_edges, _ts_extra_walk, _ts_method_name, _ts_receiver_type_table  # noqa: E402,F401
+
+from graphify.extractors.pascal import _PAS_BEGIN_END_TOKEN_RE, _PAS_CALL_RE, _PAS_END_SEMI_RE, _PAS_IMPL_HEADER_RE, _PAS_KEYWORDS, _PAS_METHOD_DECL_RE, _PAS_MODULE_RE, _PAS_TOKEN_RE, _PAS_TYPE_HEADER_RE, _PAS_USES_RE, _extract_pascal_regex, _pascal_find_body, _pascal_split_bases, _pascal_split_sections, _pascal_split_uses, _pascal_strip_comments, extract_pascal  # noqa: E402,F401
+
+from graphify.extractors.objc import _objc_local_var_types, extract_objc  # noqa: E402,F401
+
+from graphify.extractors.julia import extract_julia  # noqa: E402,F401
+
 _RECURSION_LIMIT = 10_000
 
 # Language built-in globals that AST may classify as call targets when used as
@@ -15947,6 +16032,7 @@ _DISPATCH: dict[str, Any] = {
     ".js": extract_js,
     ".jsx": extract_js,
     ".mjs": extract_js,
+    ".cjs": extract_js,
     ".ts": extract_js,
     ".tsx": extract_js,
     ".mts": extract_js,
@@ -16595,6 +16681,22 @@ def extract(
     _merge_swift_extensions(per_file, all_nodes, all_edges)
     _disambiguate_colliding_node_ids(all_nodes, all_edges, all_raw_calls, root)
     _canonicalize_csharp_namespace_nodes(all_nodes, all_edges)
+    # PHP namespace/use disambiguation must run BEFORE the unique-stub rewire:
+    # the false merge (#1923) happens inside the rewire when a bare-name stub
+    # matches a unique internal class from a different namespace.
+    _php_exts = {".php", ".phtml", ".php3", ".php4", ".php5", ".php7", ".phps"}
+    _php_sel = [
+        (r, p) for r, p in zip(per_file, paths)
+        if p.suffix.lower() in _php_exts and not p.name.lower().endswith(".blade.php")
+    ]
+    if _php_sel:
+        try:
+            _resolve_php_type_references(
+                [r for r, _ in _php_sel], [p for _, p in _php_sel], all_nodes, all_edges
+            )
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("PHP type-reference resolution failed, skipping: %s", exc)
     _rewire_unique_stub_nodes(all_nodes, all_edges)
 
     # Add cross-file class-level edges (Python only - uses Python parser internally)
