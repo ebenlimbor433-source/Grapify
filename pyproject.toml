@@ -120,7 +120,7 @@ dev = [
 package = true
 
 [tool.setuptools]
-packages = ["graphify", "graphify.extractors", "graphify.cpp_deep"]
+packages = ["graphify", "graphify.extractors", "graphify.cpp_deep", "graphify.exporters"]
 include-package-data = false
 
 [tool.setuptools.package-data]
