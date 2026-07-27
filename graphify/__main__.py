@@ -4550,7 +4550,9 @@ def _run_cli() -> None:
         cli_postgres_dsn: str | None = None
         cli_cargo: bool = False
         cli_cpp_deep: bool = False
+        cli_csharp_deep: bool = False
         cli_cpp_workers: int | None = None
+        cli_csharp_workers: int | None = None
         cli_compile_db: str | None = None
         _cpp_deep_fmt_stashed = None  # set within if cli_cpp_deep, read below
         no_cluster = False
@@ -4658,6 +4660,12 @@ def _run_cli() -> None:
                 i += 1
             elif a == "--cpp-deep":
                 cli_cpp_deep = True; i += 1
+            elif a == "--csharp-deep":
+                cli_csharp_deep = True; i += 1
+            elif a == "--csharp-workers" and i + 1 < len(args):
+                cli_csharp_workers = _parse_int("--csharp-workers", args[i + 1]); i += 2
+            elif a.startswith("--csharp-workers="):
+                cli_csharp_workers = _parse_int("--csharp-workers", a.split("=", 1)[1]); i += 1
             elif a == "--cpp-workers" and i + 1 < len(args):
                 cli_cpp_workers = _parse_int("--cpp-workers", args[i + 1]); i += 2
             elif a.startswith("--cpp-workers="):
@@ -4719,6 +4727,12 @@ def _run_cli() -> None:
                     f"({_detail}); using tree-sitter for C/C++. "
                     f"Install with: pip install 'graphifyy[cpp]'"
                 )
+
+        # Opt-in deep C# pass (Roslyn). Same pattern as cpp_deep.
+        if cli_csharp_deep:
+            os.environ["GRAPHIFY_CSHARP_DEEP"] = "1"
+            if cli_csharp_workers is not None and cli_csharp_workers > 0:
+                os.environ["GRAPHIFY_CSHARP_WORKERS"] = str(cli_csharp_workers)
 
         # CLI flag wins over env var. Setting GRAPHIFY_API_TIMEOUT here so
         # _call_openai_compat picks it up without needing a new kwarg path.

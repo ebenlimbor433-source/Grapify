@@ -17158,11 +17158,22 @@ def extract(
         _cpp_deep_maybe_register()
         _cpp_deep_was_enabled = True
     except ImportError:
-        pass  # cpp_deep package not installed — expected, tree-sitter baseline is fine
+        pass
     except Exception:
         import logging
         _log = logging.getLogger(__name__)
         _log.warning("cpp_deep registration failed, falling back to tree-sitter", exc_info=True)
+
+    # Opt-in deep C# pass (Roslyn). Same pattern as cpp_deep.
+    try:
+        from graphify.csharp_deep import maybe_register as _csharp_deep_maybe_register
+        _csharp_deep_maybe_register()
+    except ImportError:
+        pass
+    except Exception:
+        import logging
+        _log = logging.getLogger(__name__)
+        _log.warning("csharp_deep registration failed, falling back to tree-sitter", exc_info=True)
 
     # Cross-file, language-specific member-call resolution. Runs after the shared
     # call pass so node ids/caller_nids are final; each pass is additive (only the
