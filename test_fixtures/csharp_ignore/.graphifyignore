@@ -1,0 +1,13 @@
+# Test .graphifyignore for C# deep pass
+# Generated files
+Generated/
+*.g.cs
+*.generated.cs
+
+# Build outputs
+bin/
+obj/
+
+# Test files
+**/Test*.cs
+test_*.cs

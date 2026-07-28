@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net7.0</TargetFramework>
+    <AssemblyName>TestLib</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Calculator.cs" />
+  </ItemGroup>
+</Project>
