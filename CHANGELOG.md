@@ -4,8 +4,11 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 ## Unreleased
 
-- Feature: `--viz 3d` renders `graph.html` as a navigable WebGL view. The default
-  2D renderer remains unchanged.
+- Feature: `--viz 3d` renders `graph.html` as a navigable, fully offline WebGL
+  view with search, community filters, hop-focused inspection, bounded labels,
+  and community aggregation above the visualization node limit. The exact
+  3d-force-graph browser bundle is packaged and embedded with its license and
+  integrity digest; the default 2D renderer remains unchanged.
 
 ## 0.9.31 (2026-07-30)
 
