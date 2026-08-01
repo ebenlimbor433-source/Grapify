@@ -2,6 +2,14 @@
 
 Full release notes with details on each version: [GitHub Releases](https://github.com/safishamsi/graphify/releases)
 
+## Unreleased
+
+- Fix: Windows scans no longer skip deeply nested local or UNC files when their paths
+  cross the legacy `MAX_PATH` boundary. Filesystem calls now use extended-length paths
+  only at the I/O boundary while graph IDs, manifests, cache keys, and diagnostics retain
+  ordinary paths; discovery, hashing, extraction, incremental rebuilds, and document/media
+  readers share the same cross-platform adapter. A focused Ubuntu/macOS/Windows CI matrix
+  exercises 300+ character paths and verifies that the adapter remains a no-op off Windows.
 ## 0.9.32 (unreleased)
 
 - Fix: incremental extraction and `_rebuild_code` no longer drop a file's other tier (#2333, #2334, #2336). Node/edge ownership was keyed on `source_file` alone, so a semantic re-extract deleted a doc's AST headings and a full rebuild deleted document AST nodes. Merge is now tier-aware (an AST re-extract replaces only AST nodes and keeps the semantic layer, and vice versa), the `_origin` provenance marker is backfilled on load so old graphs self-heal, and the full-rebuild drop is scoped to sources actually regenerated.
